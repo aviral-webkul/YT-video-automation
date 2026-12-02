@@ -9,7 +9,7 @@
 <br/>
 
 ![Node.js](https://img.shields.io/badge/Node.js-18%2B-339933?style=for-the-badge&logo=node.js&logoColor=white)
-![Claude Code](https://img.shields.io/badge/Claude_Code-Headless_CLI-6366F1?style=for-the-badge&logo=anthropic&logoColor=white)
+![Codex](https://img.shields.io/badge/Codex-Headless_CLI-6366F1?style=for-the-badge&logo=openai&logoColor=white)
 ![Playwright MCP](https://img.shields.io/badge/Playwright-MCP_Browser-2EAD33?style=for-the-badge&logo=playwright&logoColor=white)
 ![YouTube API](https://img.shields.io/badge/YouTube-Data_%26_Analytics_API-FF0000?style=for-the-badge&logo=youtube&logoColor=white)
 ![Telegram](https://img.shields.io/badge/Telegram-Approval_Bot-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)
@@ -53,7 +53,7 @@ flowchart TD
 
     subgraph Production ["3. Video Production & QA"]
         V1["7. Video Agent<br/>Builds episode in ../tech-shorts<br/>Voice, music, scenes, contact sheet"]
-        V2["8. Frame Check Agent<br/>Fresh Claude inspects contact sheet<br/>Fixes broken scenes & renders MP4"]
+        V2["8. Frame Check Agent<br/>Fresh Codex session inspects contact sheet<br/>Fixes broken scenes & renders MP4"]
         V3["9. Cover & Caption Agent<br/>Generates title, description, tags,<br/>pinned comment & cover frame"]
         V1 --> V2 --> V3
     end
@@ -92,19 +92,19 @@ flowchart TD
 | # | Agent | What It Does | Requirement |
 |---|-------|--------------|-------------|
 | 1 | **Research** | Opens YouTube in Chrome via Playwright MCP (or uses `YT_API_KEY`) to find Shorts outliers (`views >= 3x` channel normal) and discover new channels. | Chrome (or `YT_API_KEY`) |
-| 2 | **Hooks** | Breaks down how each outlier opens and saves reusable hooks to `data/hook-bank.json`. | Claude Code CLI |
-| 3 | **Strategy** | Inspects `data/content-map.json`, `data/lessons.json`, and outliers to pick today's topic. | Claude Code CLI |
-| 4 | **Script** | Writes a 12–16 line loop script (170–210 words) around a proven hook. | Claude Code CLI |
-| 5 | **Fact Check** | Web-searches every claim; major issues send the script back for up to 2 rewrites. | Claude Code CLI |
+| 2 | **Hooks** | Breaks down how each outlier opens and saves reusable hooks to `data/hook-bank.json`. | Codex CLI |
+| 3 | **Strategy** | Inspects `data/content-map.json`, `data/lessons.json`, and outliers to pick today's topic. | Codex CLI |
+| 4 | **Script** | Writes a 12–16 line loop script (170–210 words) around a proven hook. | Codex CLI |
+| 5 | **Fact Check** | Web-searches every claim; major issues send the script back for up to 2 rewrites. | Codex CLI |
 | 6 | **Style** | Rotates `box-world`, `box-world neon`, and `box-world chapters` for A/B analytics. | `config.json` |
-| 7 | **Video** | Invokes Claude Code in `../tech-shorts` to generate voice, music, scenes, and a contact sheet. | `../tech-shorts` |
-| 8 | **Frame Check** | Uses a fresh Claude session to inspect the contact sheet, repair broken scenes, and render the MP4. | `../tech-shorts` |
-| 9 | **Cover & Caption** | Creates the title, description, tags, pinned comment, and extracts a cover image. | Claude Code CLI |
+| 7 | **Video** | Invokes Codex in `../tech-shorts` to generate voice, music, scenes, and a contact sheet. | `../tech-shorts` |
+| 8 | **Frame Check** | Uses a fresh Codex session to inspect the contact sheet, repair broken scenes, and render the MP4. | `../tech-shorts` |
+| 9 | **Cover & Caption** | Creates the title, description, tags, pinned comment, and extracts a cover image. | Codex CLI |
 | 10 | **Approval** | Sends the video/cover to Telegram with **Approve / Edit** buttons (falls back to `data/approvals/<ep>.txt`). | Telegram (optional) |
 | 11 | **Publish** | Uploads the Short to YouTube scheduled for `publish.postTime`. | YouTube OAuth |
 | 12 | **Reply** | Drafts (or auto-posts) comment replies in your voice; keyword comments receive your `guideLink`. | YouTube OAuth |
 | 13 | **Analytics** | Evaluates views, likes, shares, and subs gained 3 days after posting vs. your channel average. | YouTube OAuth |
-| 14 | **Lesson / Remix** | Hits (`>= 3x`) generate 3 remix hooks; flops (`<= 0.5x`) write a rule to `data/lessons.json` for future runs. | Claude Code CLI |
+| 14 | **Lesson / Remix** | Hits (`>= 3x`) generate 3 remix hooks; flops (`<= 0.5x`) write a rule to `data/lessons.json` for future runs. | Codex CLI |
 
 ---
 
@@ -112,7 +112,7 @@ flowchart TD
 
 ### 1. Prerequisites
 - **Node.js** `v18+` (`v22` recommended)
-- **Claude Code CLI** (`claude` installed and signed in — uses your Claude plan, no Anthropic API key needed)
+- **Codex CLI** (install with `npm install -g @openai/codex`, run `codex login`, then verify with `codex login status`)
 - **Google Chrome** (used by `@playwright/mcp` for browser research)
 - **Companion Video Engine** (`../tech-shorts`, configurable via `video.project` in `config.json`)
 
@@ -165,7 +165,7 @@ Edit `.env` with your optional credentials (never commit `.env` or `data/`):
 ├── lib/
 │   ├── dashboard.html         # Live node-graph UI
 │   ├── dashboard.mjs          # Local dashboard HTTP server (port 4777)
-│   ├── llm.mjs                # Headless Claude Code CLI wrapper
+│   ├── llm.mjs                # Headless Codex CLI wrapper
 │   ├── store.mjs              # JSON state store (data/runs, hook-bank, lessons, etc.)
 │   ├── telegram.mjs           # Telegram Bot approval & edit handler
 │   └── youtube.mjs            # YouTube Data API v3, OAuth & Analytics client

@@ -17,7 +17,7 @@ const words = (lines) => lines.join(" ").replace(/\[([^|\]]+)\|[^\]]+\]/g, "$1")
 const shown = (lines) => lines.map((l, i) => `${i}: ${l}`).join("\n");
 
 // 1. RESEARCH: last N uploads of each niche channel -> outliers (views >= multiple x that channel's median)
-// mode "browser": Claude opens YouTube in Chrome and reads the numbers off the pages (no API key needed).
+// mode "browser": Codex opens YouTube in Chrome and reads the numbers off the pages (no API key needed).
 // mode "api": YouTube Data API (needs YT_API_KEY).
 export async function research(s) {
   const c = cfg().research;
@@ -51,11 +51,9 @@ async function researchBrowser(s) {
   const c = cfg().research;
   const shots = join(DATA, "research-shots", s.date);
   mkdirSync(shots, { recursive: true });
-  const mcp = join(DATA, "mcp-browser.json");
   const args = [join(ROOT, "node_modules/@playwright/mcp/cli.js"), "--browser", "chrome", "--isolated", "--viewport-size", "1280,1000",
     "--output-dir", shots, "--image-responses", "omit"];
   if (!c.showBrowser) args.push("--headless");
-  writeJSON(mcp, { mcpServers: { playwright: { command: process.execPath, args } } });
   const known = c.channels.filter((x) => !x.includes("REPLACE"));
   const discovered = readJSON(discoveredPath(), []);
   const channels = [...new Set([...known, ...discovered.filter((d) => d.keep !== false).map((d) => d.handle)])];
@@ -64,7 +62,7 @@ async function researchBrowser(s) {
     channels: channels.join(", ") || "(none yet, skip step 1)", searches: c.searches.map((x) => `"${x}"`).join(", "),
     maxDiscover: c.maxDiscover, maxPages: c.maxPages,
     made: contentMap.get().filter((m) => m.status === "made").map((m) => m.topic).join("; ") }), {
-    model: cfg().models.research || cfg().models.text, mcpConfig: mcp, allow: "mcp__playwright", cwd: shots,
+    model: cfg().models.research || cfg().models.text, browserArgs: args, cwd: shots,
     system: "You are a careful YouTube research analyst operating a real web browser. Report only numbers you actually saw on the page.",
     schema: { type: "object", required: ["ownShorts", "outliers", "channelsChecked", "discovered"], properties: {
       ownShorts: { type: "array", items: { type: "object", required: ["title", "views"], properties: { title: { type: "string" }, views: { type: "integer" }, url: { type: "string" } } } },
@@ -148,7 +146,7 @@ export async function script(s, feedback = "") {
 
 export async function factcheck(s) {
   for (let round = 0; ; round++) {
-    const r = await ask(prompt("factcheck", { script: shown(s.script.lines) }), { tools: "WebSearch,WebFetch",
+    const r = await ask(prompt("factcheck", { script: shown(s.script.lines) }), { search: true,
       system: "You are a meticulous fact checker. Search the web before judging any claim.",
       schema: { type: "object", required: ["pass", "flags", "sources"], properties: { pass: { type: "boolean" },
         flags: { type: "array", items: { type: "object", required: ["line", "problem", "fix", "severity"], properties: { line: { type: "string" }, problem: { type: "string" }, fix: { type: "string" },
@@ -172,9 +170,12 @@ export function style(s) {
   s.note(`style: ${s.style.name}`);
 }
 
-// 7. VIDEO: register the episode, then Claude Code builds it in tech-shorts exactly like e01-e40
+// 7. VIDEO: register the episode, then Codex builds it in tech-shorts exactly like e01-e40
 export async function video(s) {
-  const S = readJSON(scriptsPath(), {});
+  if (!existsSync(scriptsPath())) {
+    throw new Error(`Video engine missing at ${P()}. Set video.project in config.json to the tech-shorts directory containing src/scripts.json.`);
+  }
+  const S = readJSON(scriptsPath());
   if (!s.episode) {
     const n = Math.max(...Object.keys(S).map((k) => +k.slice(1))) + 1;
     s.episode = "e" + String(n).padStart(2, "0");
@@ -186,7 +187,7 @@ export async function video(s) {
   await work(`Build episode ${s.episode} ("${s.script.title}") end to end, following HOW-THE-VIDEOS-ARE-MADE.txt exactly (read Part A first, and read two recent episodes such as src/ep/e39.tsx and src/ep/e40.tsx for the current style).
 The script is already in src/scripts.json under ${s.episode}. Do NOT change its words.
 Steps: 1) check odd words with phonemizer; 2) node scripts/make-voice.mjs ${s.episode} (VOICE=${cfg().video.voice}); 3) add a MOODS entry for ${s.episode} in scripts/make-audio.mjs with a new seed, then node scripts/make-audio.mjs; 4) write src/ep/${s.episode}.tsx with one scene per line synced to words with at("word"), show the main prop from t=0.05, keep art above y~1380; ${flags} 5) register it in src/ep/index.ts; 6) npx tsc --noEmit must be clean; 7) node scripts/sheet.mjs ${s.episode} 36, open out/review/${s.episode}.jpg and fix any empty, overlapping, cut-off or unreadable scene, repeat until clean.
-Do not render the final MP4. Finish with one line: DONE ${s.episode}.`, { cwd: P(), tools: "Read,Edit,Write,Glob,Grep,Bash(node:*),Bash(npx tsc:*),Bash(npx remotion:*)" });
+Do not render the final MP4. Finish with one line: DONE ${s.episode}.`, { cwd: P() });
   s.note(`video: ${s.episode} built`);
 }
 
@@ -196,7 +197,7 @@ export async function framecheck(s) {
     execFileSync("node", ["scripts/sheet.mjs", s.episode, "36"], { cwd: P(), stdio: "ignore" });
     const verdict = await work(`You are the frame checker. Open out/review/${s.episode}.jpg (a contact sheet of video ${s.episode}) and src/scripts.json (${s.episode}).
 Look for: an empty or near-empty scene, text cut off or overlapping, captions covered by art (art must stay above y~1380), a scene that does not match its line, broken or glitchy shapes, unreadable small text.
-If you find problems, fix them in src/ep/${s.episode}.tsx, run npx tsc --noEmit, and answer FIXED: <what>. If it is clean answer CLEAN.`, { cwd: P(), tools: "Read,Edit,Glob,Grep,Bash(node:*),Bash(npx tsc:*)" });
+If you find problems, fix them in src/ep/${s.episode}.tsx, run npx tsc --noEmit, and answer FIXED: <what>. If it is clean answer CLEAN.`, { cwd: P() });
     s.note(`framecheck round ${round + 1}: ${verdict.slice(0, 200)}`);
     if (/CLEAN/.test(verdict) && !/FIXED/.test(verdict)) break;
   }

@@ -10,7 +10,7 @@ import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import * as A from "./agents.mjs";
 import { runState, cfg, ROOT, contentMap, hookBank, lessons, posted, allRuns, currentRunId, newRunId } from "./lib/store.mjs";
-import { work, costSoFar } from "./lib/llm.mjs";
+import { work } from "./lib/llm.mjs";
 import * as yt from "./lib/youtube.mjs";
 import * as tg from "./lib/telegram.mjs";
 
@@ -42,7 +42,7 @@ async function pipeline(steps, id = currentRunId()) {
     }
     s.mark(step);
   }
-  console.log(`Done. Claude usage this run: ~$${costSoFar().toFixed(2)} at API list price (covered by your Claude plan when using Claude Code login).`);
+  console.log("Done.");
   return s;
 }
 
@@ -51,7 +51,7 @@ async function applyEdit(s) {
   s.editRequest = null; s.asked = false; s.save();
   await work(`The creator asked for this change to episode ${s.episode}: "${note}".
 Apply it in src/ep/${s.episode}.tsx (and in src/scripts.json only if they asked to change words; then also rerun node scripts/make-voice.mjs ${s.episode} and node scripts/make-audio.mjs). Run npx tsc --noEmit, then node scripts/sheet.mjs ${s.episode} 36 and check out/review/${s.episode}.jpg.`,
-  { cwd: resolve(ROOT, cfg().video.project), tools: "Read,Edit,Write,Glob,Grep,Bash(node:*),Bash(npx tsc:*)" });
+  { cwd: resolve(ROOT, cfg().video.project) });
   execFileSync("node", ["scripts/render.mjs", s.episode], { cwd: resolve(ROOT, cfg().video.project), stdio: "inherit" });
   s.note("edit applied and re-rendered, asking again");
   await A.approval(s);
